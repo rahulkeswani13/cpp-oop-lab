@@ -1,5 +1,9 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import PracticeLab from '../src/components/PracticeLab'
 import { LAB_DISABLED, labRecipeFor, labTerminalNote } from '../src/practice/lab-recipes'
+import { raiiFiles } from '../src/practice/raii'
 import { compileArguments, validateSubmission } from '../dev/practice-lab/runner'
 import { clearDrafts, draftKey, loadDraft, saveDraft } from '../src/practice/lab-drafts'
 
@@ -176,5 +180,36 @@ describe('draft storage', () => {
     expect(loadDraft('raii', 'guard-basics', 'x')).toBeNull()
     expect(() => saveDraft('raii', 'guard-basics', 'x', 'y')).not.toThrow()
     expect(() => clearDrafts('raii', 'guard-basics')).not.toThrow()
+  })
+})
+
+describe('PracticeLab hosted vs dev rendering', () => {
+  it('shows an immediate local setup message when the local runner is unavailable', () => {
+    const html = renderToStaticMarkup(
+      createElement(PracticeLab, {
+        topic: 'raii',
+        exerciseDirectory: 'guard-basics',
+        title: 'Guard basics',
+        files: raiiFiles,
+        localRunnerAvailable: false,
+      }),
+    )
+    expect(html).toContain('In-browser Compile &amp; Run is available only when running the local dev server')
+    expect(html).toContain('npm run dev')
+    expect(html).not.toContain('Practice lab — run')
+    expect(html).not.toContain('Checking the local lab')
+  })
+
+  it('renders the interactive lab summary when the local runner is available', () => {
+    const html = renderToStaticMarkup(
+      createElement(PracticeLab, {
+        topic: 'raii',
+        exerciseDirectory: 'guard-basics',
+        title: 'Guard basics',
+        files: raiiFiles,
+        localRunnerAvailable: true,
+      }),
+    )
+    expect(html).toContain('Practice lab — run “Guard basics” here')
   })
 })

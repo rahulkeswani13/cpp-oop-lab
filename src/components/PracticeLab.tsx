@@ -28,6 +28,8 @@ export interface PracticeLabProps {
   title: string
   /** The topic's bundled practice files. */
   files: readonly PracticeFile[]
+  /** Whether the dev-only loopback runner is expected to exist (defaults to `import.meta.env.DEV`). */
+  localRunnerAvailable?: boolean
 }
 
 interface LabHealth {
@@ -155,6 +157,7 @@ export default function PracticeLab({
   exerciseDirectory,
   title,
   files,
+  localRunnerAvailable = import.meta.env.DEV,
 }: PracticeLabProps): ReactElement | null {
   const recipe = useMemo(() => labRecipeFor(topic, exerciseDirectory), [topic, exerciseDirectory])
   const editable = recipe !== null ? (recipe.editable ?? recipe.compile) : []
@@ -302,7 +305,7 @@ export default function PracticeLab({
 
   // Probe the dev-only runner once, on first open.
   useEffect(() => {
-    if (!opened || healthStartedRef.current) return
+    if (!localRunnerAvailable || !opened || healthStartedRef.current) return
     healthStartedRef.current = true
     let cancelled = false
     void (async () => {
@@ -319,12 +322,12 @@ export default function PracticeLab({
     return () => {
       cancelled = true
     }
-  }, [opened])
+  }, [localRunnerAvailable, opened])
 
   // Mount the (lazy) editor on first open, once the runner is reachable.
   const healthOk = health === 'ok'
   useEffect(() => {
-    if (!opened || !healthOk || editorFailed || viewRef.current !== null) return
+    if (!localRunnerAvailable || !opened || !healthOk || editorFailed || viewRef.current !== null) return
     if (containerRef.current === null) return
     let cancelled = false
     const active = activeFileRef.current ?? editable[0] ?? null
@@ -378,7 +381,7 @@ export default function PracticeLab({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened, healthOk, editorFailed])
+  }, [localRunnerAvailable, opened, healthOk, editorFailed])
 
   // Swap the visible file when a tab is chosen.
   useEffect(() => {
@@ -394,6 +397,15 @@ export default function PracticeLab({
   }, [activeFile])
 
   if (recipe === null) return null
+
+  if (!localRunnerAvailable) {
+    return (
+      <p className="mt-4 max-w-[var(--measure)] text-sm text-mid">
+        In-browser Compile &amp; Run is available only when running the local dev server (<code>npm run dev</code>).
+        Download the practice files above and use the terminal command below to compile and run on your machine.
+      </p>
+    )
+  }
 
   const showTabs = editable.length > 1 && !editorFailed
 

@@ -37,7 +37,7 @@ export default function App() {
             to="/"
             className="min-h-[44px] text-lg font-semibold tracking-tight"
           >
-            C++ OOPs Explainer
+            C++ OOP Lab
           </Link>
           <nav className="flex items-center gap-2" aria-label="Site">
             {location.pathname !== '/' ? (
