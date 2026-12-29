@@ -5,8 +5,11 @@ import AppRoutes from './routes'
 type Theme = 'dark' | 'light'
 
 function initialTheme(): Theme {
-  const stored = window.localStorage.getItem('oop-theme')
-  return stored === 'light' ? 'light' : 'dark'
+  try {
+    return window.localStorage.getItem('oop-theme') === 'light' ? 'light' : 'dark'
+  } catch {
+    return 'dark'
+  }
 }
 
 export default function App() {
@@ -15,7 +18,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    window.localStorage.setItem('oop-theme', theme)
+    try {
+      window.localStorage.setItem('oop-theme', theme)
+    } catch {
+      // The theme still applies for this session when storage is blocked.
+    }
   }, [theme])
 
   // Route changes swap content in place (single-page app), and the browser
@@ -35,7 +42,7 @@ export default function App() {
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
           <Link
             to="/"
-            className="min-h-[44px] text-lg font-semibold tracking-tight"
+            className="inline-flex items-center min-h-[44px] text-lg font-semibold tracking-tight"
           >
             C++ OOP Lab
           </Link>

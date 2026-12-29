@@ -74,3 +74,49 @@ test('answering the first quiz reveals feedback and the explanation', async ({ p
   await expect(page.getByRole('button', { name: /try again/i })).toBeVisible();
   await expect(page.getByRole('status').first()).toBeVisible();
 });
+
+test('homepage keeps the full course accessible on a narrow screen in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const links = page.getByRole('main').getByRole('link');
+  await expect(links).toHaveCount(SLUGS.length);
+  expect(await links.evaluateAll(rows => rows.map(row => row.getAttribute('href'))))
+    .toEqual(SLUGS.map(slug => `/t/${slug}/l1`));
+  await expect(links.first()).toHaveAccessibleName('Topic 01. Reading C++: a tiny primer');
+  const toggle = page.getByRole('button', { name: /Switch to .* theme/ });
+  for (const theme of ['dark', 'light']) {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await toggle.focus();
+    await page.keyboard.press('Tab');
+    await expect(links.first()).toBeFocused();
+    await expect(links.first()).toHaveCSS('outline-style', 'solid');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await links.evaluateAll(rows => rows.every(row => row.clientHeight >= 44))).toBe(true);
+    if (theme === 'dark') await toggle.click();
+  }
+});
+
+test('practice alone fills the topic ring and leaves all four steps empty', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('oop-progress-v1', JSON.stringify({
+      version: 1, done: { 'reading-primer@curriculum-v1#practice#trace-calls': true }, quizzes: {},
+    }));
+  });
+  await page.goto('/');
+  const primer = page.getByRole('link', { name: /Reading C\+\+/ });
+  await expect(primer).toHaveAccessibleDescription('2% complete. L1 0%, L2 0%, L3 0%, L4 0%.');
+  await expect(primer.locator('.topic-ring small')).toHaveText('2%');
+});
+
+test('theme switching still works when storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new DOMException('Storage blocked', 'SecurityError'); },
+    });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('main').getByRole('link')).toHaveCount(SLUGS.length);
+});

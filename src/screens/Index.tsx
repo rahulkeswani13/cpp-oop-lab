@@ -3,16 +3,20 @@ import { getLesson } from '../lessons/load'
 import { TOPICS as REGISTRY_TOPICS, getTopic, isBuiltTopic } from '../curriculum/registry'
 import { getTopicRuntime } from '../curriculum/topic-runtime'
 import {
-  allUnitKeys,
+  TOPIC_PAGES,
   buildLearningUnits,
   buildPracticeUnits,
 } from '../curriculum/topic'
 import { countUnitsDone, useQuizProgress } from '../progress'
 
+import './Index.css'
+
+const levels = TOPIC_PAGES.filter((page) => page !== 'practice')
+const levelNames = { l1: 'Understand', l2: 'Trace', l3: 'Diagnose', l4: 'Defend' }
+
 export interface TopicEntry {
   slug: string
   title: string
-  levels: string
   order: number
   built: boolean
   /** Curriculum order of the prerequisite topic; 0 when there is none. */
@@ -24,40 +28,36 @@ export interface TopicEntry {
 export const TOPICS: TopicEntry[] = [...REGISTRY_TOPICS]
   .sort((a, b) => a.order - b.order)
   .map((t) => {
-    const lesson = getLesson(t.slug)
     const first = t.prerequisites[0]
     return {
       slug: t.slug,
       title: t.title,
-      levels: lesson !== undefined ? lesson.sections.map((section) => section.level).join(', ') : '',
       order: t.order,
       built: isBuiltTopic(t.slug),
       needs: first === undefined ? 0 : (getTopic(first)?.order ?? 0),
     }
   })
 
-/** Practice registry per five-page topic slug. Progress namespaces stay
- *  per-topic (see src/progress.ts) so saved checkmarks keep counting. */
-function exercisesForSlug(slug: string): readonly { directory: string; title: string }[] | null {
-  return getTopicRuntime(slug)?.exercises ?? null
-}
-
-function unitIdForSlug(slug: string, page: string, unit: string): string {
-  const runtime = getTopicRuntime(slug)
-  if (runtime === undefined) throw new Error(`Unknown curriculum topic slug: ${slug}`)
-  return runtime.unitId(page, unit)
-}
-
-/** Blended curriculum completion (0–100) for a five-page topic slug,
- *  based on the current authored units. Unknown slugs score 0. */
-export function blendedPercent(slug: string): number {
-  const exercises = exercisesForSlug(slug)
-  if (exercises === null) return 0
-  const lesson = getLesson(slug)
-  const learning = lesson !== undefined ? buildLearningUnits(lesson).learning : []
-  const practice = buildPracticeUnits(exercises).units
-  const ids = allUnitKeys(learning, practice).map((k) => unitIdForSlug(slug, k.page, k.id))
+function percent(ids: string[]): number {
   return ids.length === 0 ? 0 : Math.floor(100 * countUnitsDone(ids) / ids.length)
+}
+
+// Practice contributes to the topic ring only. Each step uses its own unit count.
+function topicProgress(slug: string) {
+  const runtime = getTopicRuntime(slug)
+  const lesson = getLesson(slug)
+  if (!runtime || !lesson) return { total: 0, steps: [] }
+  const { learning } = buildLearningUnits(lesson)
+  const steps = levels.map((page) => {
+    const ids = learning.filter((unit) => unit.page === page).map((unit) => runtime.unitId(page, unit.id))
+    return { page, ids, value: percent(ids) }
+  })
+  const practice = buildPracticeUnits(runtime.exercises).units.map((unit) => runtime.unitId(unit.page, unit.id))
+  return { total: percent([...steps.flatMap((step) => step.ids), ...practice]), steps }
+}
+
+export function blendedPercent(slug: string): number {
+  return topicProgress(slug).total
 }
 
 /** Blended RAII curriculum completion (0–100): based on the current authored units. */
@@ -85,12 +85,7 @@ export function headersBlendedPercent(): number {
   return blendedPercent('headers')
 }
 
-/** Slugs with a five-page curriculum screen (learning + practice). */
-function isFivePageSlug(slug: string): boolean {
-  return getTopic(slug) !== undefined
-}
-
-function TopicLink({ slug, title, levels, order, built, needs }: TopicEntry): React.JSX.Element {
+function TopicLink({ slug, title, order, built, needs }: TopicEntry): React.JSX.Element {
   if (!built) {
     return (
       <div
@@ -99,54 +94,72 @@ function TopicLink({ slug, title, levels, order, built, needs }: TopicEntry): Re
       >
         {title}
         <span className="mt-1 block text-sm text-mid">
-          Topic {order} of 20 · Coming soon{needs > 0 ? ` · After Topic ${needs}` : ''}
+          Topic {order} of {TOPICS.length} · Coming soon{needs > 0 ? ` · After Topic ${needs}` : ''}
         </span>
       </div>
     )
   }
-  const to = isFivePageSlug(slug) ? `/t/${slug}/l1` : `/t/${slug}`
-  const suffix = isFivePageSlug(slug) ? ' · C++ practice' : ''
+  const { total, steps } = topicProgress(slug)
+  const number = String(order).padStart(2, '0')
+  const detail = steps.map(({ page, value }) => `${page.toUpperCase()} ${value}%`).join(', ')
   return (
     <Link
-      to={to}
-      className="block min-h-[44px] rounded-[var(--radius)] border border-line bg-raised p-4 underline-offset-4 hover:underline"
+      to={`/t/${slug}/l1`}
+      className="course-topic"
+      aria-label={`Topic ${number}. ${title}`}
+      aria-describedby={`${slug}-progress`}
     >
-      {title}
-      <span className="mt-1 block text-sm text-mid">{levels}{suffix}</span>
-      {isFivePageSlug(slug) && (
-        <span className="mt-1 block text-sm font-semibold text-accent" role="status">
-          {blendedPercent(slug)}% complete · learning and practice
-        </span>
-      )}
+      <span id={`${slug}-progress`} className="sr-only">{total}% complete. {detail}.</span>
+      <span className="topic-ring" aria-hidden="true" data-progress={total}>
+        <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" strokeWidth="3">
+          <circle cx="32" cy="32" r="30" stroke="var(--track)" />
+          <circle cx="32" cy="32" r="30" stroke="var(--accent)" pathLength="100"
+            strokeLinecap={total > 0 ? 'round' : 'butt'} strokeDasharray={`${total} 100`} transform="rotate(-90 32 32)" />
+        </svg>
+        <span>{number}</span>
+        <small>{total}%</small>
+      </span>
+      <span className="topic-title">{title}</span>
+      <span className="topic-steps" aria-hidden="true">
+        {steps.map(({ page, value }) => (
+          <span key={page} className="topic-step" title={`${levelNames[page]} · ${value}% complete`}>
+            <span className="step-meter">
+              <span className="step-fill" style={{ height: `${value}%` }} />
+            </span>
+            <span>{page.toUpperCase()}</span>
+          </span>
+        ))}
+      </span>
     </Link>
   )
 }
 
-export default function Index() {
-  // Re-render live when any checkmark changes so the RAII percent stays fresh.
+export default function Index(): React.JSX.Element {
   useQuizProgress()
   return (
     <section aria-labelledby="index-heading">
-      <h1 id="index-heading" className="text-3xl font-bold tracking-tight">
-        Learn C++ OOPs, one topic at a time
-      </h1>
-      <p className="mt-3 max-w-[var(--measure)] text-mid">
-        Start with the introductory lessons. All twenty topics are built through L4
-        with runnable C++ practice, in curriculum order.
-      </p>
+      <div className="course-intro">
+        <h1 id="index-heading">Learn <span className="text-accent">C++ OOPs</span>,<br /> one topic at a time</h1>
+        <p>Explore {TOPICS.length} topics in order or start anywhere. Rings show overall progress, including practice. Steps show progress by level.</p>
+      </div>
+      <div className="course-key">
+        {levels.map((page) => (
+          <span key={page}><span className="font-mono text-accent">{page.toUpperCase()}</span> {levelNames[page]}</span>
+        ))}
+      </div>
       {TOPICS.length === 0 ? (
         <p className="mt-8 rounded-[var(--radius)] border border-line bg-raised p-6 text-mid">
           No topics yet — lessons are on the way. Check back after the first
           content batch lands.
         </p>
       ) : (
-        <ul className="mt-8 grid gap-3">
+        <ol className="course-path">
           {TOPICS.map((t) => (
             <li key={t.slug}>
-              <TopicLink slug={t.slug} title={t.title} levels={t.levels} order={t.order} built={t.built} needs={t.needs} />
+              <TopicLink {...t} />
             </li>
           ))}
-        </ul>
+        </ol>
       )}
     </section>
   )

@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process';
 test('RAII redirects, paginates one unit at a time, and keeps history', async ({ page }) => {
   await page.goto('/');
   const topic = page.getByRole('link', { name: /RAII: ownership/ });
-  await expect(topic).toContainText('learning and practice');
+  await expect(topic).toContainText('0% complete');
+  await expect(topic).not.toContainText('practice');
   await topic.click();
   await expect(page).toHaveURL(/\/t\/raii\/l1#l1-/);
   // Seven-unit navigator plus five-page nav, all freely accessible.

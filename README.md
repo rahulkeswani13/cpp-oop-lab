@@ -4,7 +4,8 @@ A local-first course for learning practical C++20 and object-oriented design. Th
 
 Browse the course online at [cpp-oop-lab.vercel.app](https://cpp-oop-lab.vercel.app/).
 
-- **Learn in four levels.** Each topic builds from introductory concepts to deeper examples and inline quizzes.
+- **Follow the course path.** Work through the 20 topics in order or open any topic. Each numbered ring shows overall progress, including practice.
+- **Track each level.** The four steps show how much you’ve completed at each level as you learn to understand, trace, diagnose, and defend C++ code.
 - **Practice on every topic.** Download the practice files as a `.tar` archive or open the in-page editor for supported exercises.
 - **Compile and run locally.** The Practice Lab uses the C++20 compiler on your machine and shows its output in the page. Lesson checkmarks and lab drafts stay in your browser.
 
@@ -21,9 +22,9 @@ Open `http://localhost:5222`. Choose a topic, work through its four lesson pages
 
 ## Screenshots
 
-![Curriculum index: twenty topics in order](docs/screenshots/01-curriculum-index.png)
+![Course path with the primer at 65% and its first three level steps filled](docs/screenshots/01-curriculum-index.png)
 
-*The curriculum index shows all 20 topics in order.*
+*In this example, finishing L1 through L3 completes 26 of the primer’s 40 units (65%). L4 and the practice exercises remain.*
 
 ![Primer L1: level navigation, unit picker, and the first lesson](docs/screenshots/02-topic-levels.png)
 

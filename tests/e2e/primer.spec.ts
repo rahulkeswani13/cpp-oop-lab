@@ -58,6 +58,11 @@ test('correct-only credit: wrong earns nothing, retry earns exactly 2%, reload k
   await page.reload();
   await expect(page.getByText('2% complete across Primer', { exact: false })).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('oop-progress-v1') ?? '{}'));
+  await page.goto('/');
+  const primer = page.getByRole('link', { name: /Reading C\+\+/ });
+  await expect(primer).toHaveAccessibleDescription('2% complete. L1 10%, L2 0%, L3 0%, L4 0%.');
+  await expect(primer.locator('.topic-ring small')).toHaveText('2%');
+  await expect(primer.locator('.topic-step')).toHaveText(['L1', 'L2', 'L3', 'L4']);
   expect(saved.version).toBe(1);
   expect(saved.done['reading-primer#L1']).toBe(true);
   expect(saved.done['reading-primer@curriculum-v1#l1#l1-main-entry']).toBe(true);
